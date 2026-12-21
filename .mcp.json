@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "industrialPartsShopper": {
+      "type": "http",
+      "url": "https://na1.api.commerce.adobe.com/BorXDJ9XH9FsuNV8nc8CSN/storefront/mcp",
+      "headers": {
+        "X-Environment-Id": "BorXDJ9XH9FsuNV8nc8CSN",
+        "X-Website-Code": "base",
+        "X-Store-Code": "main_website_store",
+        "X-Store-View-Code": "default"
+      },
+      "tools": [
+        "product_search",
+        "product_data",
+        "products_data",
+        "categories_data",
+        "product_variants",
+        "searchable_attributes",
+        "product_facets",
+        "search_categories"
+      ]
+    }
+  }
+}

@@ -86,6 +86,47 @@ ACCS rejected guest additions of `RPC-2828` and `ACM-3030` with
 `PERMISSION_DENIED`. Populated-cart checkout and test order placement remain
 blocked until ACCS permits an addition.
 
+## AI product discovery with Shopper MCP
+
+The workspace-root `.mcp.json` connects Copilot to Adobe's hosted Shopper MCP
+server for this ACCS instance and default store. It uses Copilot's native
+`mcpServers` format, not the editor-managed `.vscode/mcp.json` format.
+No local MCP server, extra npm packages, or shopper credentials are needed.
+
+Open this repository as the workspace folder in VS Code. With the Copilot
+session selected, open **Chat: Open Customizations > MCP Servers** and review
+the `industrialPartsShopper` connection and trust prompt. If the current
+session does not discover the new configuration, start a new session in this
+folder. Approve only the intended discovery tool calls.
+
+The connection uses MCP's `X-Environment-Id`, `X-Website-Code`, `X-Store-Code`,
+and `X-Store-View-Code` headers. These are different from the storefront
+GraphQL API's `Magento-*` headers. The `search_gql` identifier is not required
+for this ACCS MCP connection.
+
+The tool allowlist includes only product search, product details, variants,
+categories, searchable attributes, and facets. Cart, account, checkout, and
+order tools are not enabled in this client configuration. This is a client
+tool selection, not a server-side authorization boundary.
+
+Try this in Copilot:
+
+> Use industrialPartsShopper to find electric motors and motor drives.
+> Compare the returned products by price, availability, and specifications.
+> Retrieve full details for the most relevant SKUs. Use live tool results,
+> not invented products or prices. Do not modify carts or place orders.
+
+The tenant currently reports `no_merchandising_facets` for category search.
+Use phrase-based `product_search` and `categories_data` with category ID `3`
+for the Industrial Parts category tree. Do not invent facet filters when the
+service returns none. Shopper sign-in and an embedded website assistant are
+not part of this catalog-only connection.
+
+References:
+- [Adobe Shopper MCP connection guide](https://experienceleague.adobe.com/en/docs/commerce/shopper-mcp/set-up/connect)
+- [Adobe Shopper MCP tools](https://experienceleague.adobe.com/en/docs/commerce/shopper-mcp/tools-reference)
+- [Copilot MCP configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+
 ## Staying Up to Date
 
 Once you fork or clone this repo, the code is yours — you are not subscribed to updates.
