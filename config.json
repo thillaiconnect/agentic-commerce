@@ -1,0 +1,50 @@
+{
+  "public": {
+    "default": {
+      "commerce-endpoint": "https://na1.api.commerce.adobe.com/BorXDJ9XH9FsuNV8nc8CSN/graphql",
+      "headers": {
+        "all": {
+          "Store": "default"
+        },
+        "cs": {
+          "Magento-Environment-Id": "BorXDJ9XH9FsuNV8nc8CSN",
+          "Magento-Website-Code": "base",
+          "Magento-Store-Code": "main_website_store",
+          "Magento-Store-View-Code": "default",
+          "X-Api-Key": "search_gql"
+        }
+      },
+      "storefront": {
+        "id": "parts",
+        "name": "Industrial Parts",
+        "title": "Industrial Parts",
+        "journey": "industrial",
+        "use-default-guest-pricing": true,
+        "company-accounts": true
+      },
+      "commerce-b2b-enabled": true,
+      "commerce-companies-enabled": true,
+      "commerce-assets-enabled": true,
+      "adobe-commerce-optimizer": false,
+      "analytics": {
+        "base-currency-code": "USD",
+        "environment": "Testing",
+        "environment-id": "BorXDJ9XH9FsuNV8nc8CSN",
+        "store-code": "main_website_store",
+        "store-id": "main_website_store",
+        "store-name": "Main Website Store",
+        "store-view-code": "default",
+        "store-view-id": "default",
+        "store-view-name": "Default Store View",
+        "website-code": "base",
+        "website-id": "base",
+        "website-name": "Main Website"
+      },
+      "plugins": {
+        "picker": {
+          "rootCategory": "3"
+        }
+      }
+    }
+  }
+}

@@ -22,6 +22,7 @@ import {
   decorateSections,
   IS_DA,
 } from './commerce.js';
+import { prepareStorefront } from './storefront.js';
 
 /*
  * Trusted Types default policy.
@@ -212,6 +213,7 @@ async function loadEager(doc) {
   if (main) {
     try {
       await initializeCommerce();
+      await prepareStorefront(main);
       decorateMain(main);
       applyTemplates(doc);
       await loadCommerceEager();

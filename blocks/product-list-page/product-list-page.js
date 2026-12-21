@@ -4,7 +4,9 @@ import Facets from '@dropins/storefront-product-discovery/containers/Facets.js';
 import SortBy from '@dropins/storefront-product-discovery/containers/SortBy.js';
 import Pagination from '@dropins/storefront-product-discovery/containers/Pagination.js';
 import { render as provider } from '@dropins/storefront-product-discovery/render.js';
-import { Button, Icon, provider as UI } from '@dropins/tools/components.js';
+import {
+  Button, Icon, InLineAlert, provider as UI,
+} from '@dropins/tools/components.js';
 import { search } from '@dropins/storefront-product-discovery/api.js';
 // Wishlist Dropin
 import { WishlistToggle } from '@dropins/storefront-wishlist/containers/WishlistToggle.js';
@@ -14,10 +16,12 @@ import * as cartApi from '@dropins/storefront-cart/api.js';
 import { tryRenderAemAssetsImage } from '@dropins/tools/lib/aem/assets.js';
 // Event Bus
 import { events } from '@dropins/tools/event-bus.js';
+import { getConfigValue } from '@dropins/tools/lib/aem/configs.js';
 // AEM
 import { readBlockConfig } from '../../scripts/aem.js';
 import { fetchPlaceholders, getProductLink } from '../../scripts/commerce.js';
 import { getSearchStateFromUrl, applySearchStateToUrl } from './search-url.js';
+import { getCatalogCategories, showCatalogError } from '../../scripts/catalog.js';
 
 // Initializers
 import '../../scripts/initializers/search.js';
@@ -27,9 +31,25 @@ export default async function decorate(block) {
   const labels = await fetchPlaceholders();
 
   const config = readBlockConfig(block);
+  const categoryPath = new URLSearchParams(window.location.search).get('category');
+  if (categoryPath) {
+    try {
+      const categories = await getCatalogCategories();
+      const category = categories.find((entry) => entry.urlPath === categoryPath);
+      if (!category) throw new Error('This category is not available in the active store.');
+      config.urlpath = category.urlPath;
+      const heading = document.querySelector('main h1');
+      if (heading) heading.textContent = category.name;
+      document.title = `${category.name} | ${getConfigValue('storefront')?.name || 'Catalog'}`;
+    } catch (error) {
+      showCatalogError(block, error);
+      return;
+    }
+  }
   const pageSize = parseInt(config.pagesize, 10) || 9;
 
   const fragment = document.createRange().createContextualFragment(`
+    <div class="search__notification"></div>
     <div class="search__wrapper">
       <div class="search__result-info" role="status" aria-live="polite"></div>
       <div class="search__view-facets"></div>
@@ -40,6 +60,7 @@ export default async function decorate(block) {
     </div>
   `);
 
+  const $notification = fragment.querySelector('.search__notification');
   const $resultInfo = fragment.querySelector('.search__result-info');
   const $viewFacets = fragment.querySelector('.search__view-facets');
   const $facets = fragment.querySelector('.search__facets');
@@ -67,39 +88,28 @@ export default async function decorate(block) {
   applySearchStateToUrl(normalizedUrl, searchState);
   window.history.replaceState({}, '', normalizedUrl.toString());
 
-  // Request search based on the page type on block load
-  if (config.urlpath) {
-    // If it's a category page...
+  try {
     await search({
-      phrase: '', // search all products in the category
+      phrase: config.urlpath ? '' : searchState.phrase,
       currentPage: searchState.currentPage,
       pageSize,
-      sort: searchState?.sort?.length ? searchState.sort : [{ attribute: 'position', direction: 'DESC' }],
+      sort: searchState.sort.length || !config.urlpath
+        ? searchState.sort : [{ attribute: 'position', direction: 'DESC' }],
       filter: [
-        { attribute: 'categoryPath', eq: config.urlpath }, // Add category filter
-        // Always add visibility filter to the request
+        ...(config.urlpath ? [{ attribute: 'categoryPath', eq: config.urlpath }] : []),
         visibilityFilter,
         ...userFilters,
       ],
-    }).catch(() => {
-      console.error('Error searching for products');
     });
-  } else {
-    // Search page: dropin uses only the request (no URL parsing).
-    await search({
-      phrase: searchState.phrase,
-      currentPage: searchState.currentPage,
-      pageSize,
-      sort: searchState.sort,
-      // Always add visibility filter to the request
-      filter: [visibilityFilter, ...userFilters],
-    }).catch((e) => {
-      console.error('Error searching for products', e);
-    });
+  } catch (error) {
+    showCatalogError(block, error);
+    return;
   }
 
   const requiresPdpConfiguration = (product) => product.typename === 'ComplexProductView'
     || product.attributes?.some((attr) => attr.name === 'ac_giftcard');
+
+  let notification;
 
   const getAddToCartButton = (product) => {
     const productName = product.name || product.sku;
@@ -121,7 +131,21 @@ export default async function decorate(block) {
       'aria-label': addToCartLabel,
       children: labels.Global?.AddProductToCart,
       icon: Icon({ source: 'Cart' }),
-      onClick: () => cartApi.addProductsToCart([{ sku: product.sku, quantity: 1 }]),
+      onClick: async () => {
+        notification?.remove();
+        try {
+          await cartApi.addProductsToCart([{ sku: product.sku, quantity: 1 }]);
+        } catch (error) {
+          console.error('Unable to add product to cart:', error);
+          notification = await UI.render(InLineAlert, {
+            heading: `Unable to add ${productName} to your cart`,
+            description: error.message,
+            type: 'error',
+            role: 'alert',
+            onDismiss: () => notification?.remove(),
+          })($notification);
+        }
+      },
       variant: 'primary',
       disabled: !product.inStock,
     })(button);

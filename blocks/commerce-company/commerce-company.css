@@ -1,0 +1,10 @@
+.commerce-company {
+  min-height: 160px;
+}
+
+.commerce-company > [role='alert'] {
+  border: 1px solid var(--color-alert-800);
+  background: var(--color-alert-200);
+  color: var(--color-neutral-900);
+  padding: var(--spacing-medium);
+}

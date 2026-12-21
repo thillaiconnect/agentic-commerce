@@ -1,4 +1,4 @@
-import { getRootPath, isMultistore } from '@dropins/tools/lib/aem/configs.js';
+import { getRootPath, isMultistore, getConfigValue } from '@dropins/tools/lib/aem/configs.js';
 // Dropin Components
 import {
   Button,
@@ -9,6 +9,7 @@ import {
 import createModal from '../modal/modal.js';
 import { getMetadata } from '../../scripts/aem.js';
 import { loadFragment } from '../fragment/fragment.js';
+import { createStorefrontFooter } from '../../scripts/storefront.js';
 
 /**
  * Toggles all storeSelector sections
@@ -28,6 +29,10 @@ function toggleStoreDropdown(sections, expanded = false) {
  * @param {Element} block The footer block element
  */
 export default async function decorate(block) {
+  if (getConfigValue('storefront')) {
+    block.replaceChildren(createStorefrontFooter());
+    return;
+  }
   const root = getRootPath();
   // Load Footer as Fragment
   const footerMeta = getMetadata('footer');

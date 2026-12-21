@@ -1,5 +1,6 @@
 import { Icon, provider as UI } from '@dropins/tools/components.js';
 import { render as accountRenderer } from '@dropins/storefront-account/render.js';
+import { getConfigValue } from '@dropins/tools/lib/aem/configs.js';
 import { loadFragment } from '../fragment/fragment.js';
 import { CUSTOMER_ORDERS_PATH, rootLink } from '../../scripts/commerce.js';
 
@@ -48,6 +49,21 @@ export default async function decorate(block) {
   sidebarItems.forEach((el) => {
     block.appendChild(el);
   });
+  if (getConfigValue('storefront')?.['company-accounts']) {
+    const views = [
+      ['Company profile', 'profile'],
+      ['Company users', 'users'],
+      ['Company structure', 'structure'],
+      ['Roles and permissions', 'roles'],
+    ];
+    views.forEach(([title, view]) => {
+      const link = document.createElement('a');
+      link.className = 'commerce-account-sidebar-item';
+      link.href = rootLink(`/customer/account?view=company-${view}`);
+      link.append(createMenuItemContent(title, 'Company account'));
+      block.append(link);
+    });
+  }
 }
 
 function createMenuItemIcon(iconSource) {

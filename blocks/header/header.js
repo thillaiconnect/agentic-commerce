@@ -1,6 +1,7 @@
 // Drop-in Tools
 import { events } from '@dropins/tools/event-bus.js';
 import { getCookie } from '@dropins/tools/lib.js';
+import { getConfigValue } from '@dropins/tools/lib/aem/configs.js';
 
 import { tryRenderAemAssetsImage } from '@dropins/tools/lib/aem/assets.js';
 import { getMetadata } from '../../scripts/aem.js';
@@ -14,6 +15,7 @@ import {
 } from '../../scripts/commerce.js';
 
 import renderSellerAssistedBuyingBanner from './renderSellerAssistedBuyingBanner.js';
+import { createStorefrontNavigation, createCatalogSearch } from '../../scripts/storefront.js';
 
 // media query match that indicates mobile/tablet width
 const isDesktop = window.matchMedia('(min-width: 900px)');
@@ -180,7 +182,10 @@ export default async function decorate(block) {
   // load nav as fragment
   const navMeta = getMetadata('nav');
   const navPath = navMeta ? new URL(navMeta, window.location).pathname : '/nav';
-  const fragment = await loadFragment(navPath);
+  const storefront = getConfigValue('storefront');
+  const fragment = storefront
+    ? await createStorefrontNavigation()
+    : await loadFragment(navPath);
 
   // decorate nav DOM
   block.textContent = '';
@@ -361,11 +366,7 @@ export default async function decorate(block) {
   events.on('cart/data', (data) => {
     const totalQuantity = data?.totalQuantity ?? 0;
 
-    if (totalQuantity) {
-      cartButton.setAttribute('data-count', totalQuantity);
-    } else {
-      cartButton.removeAttribute('data-count');
-    }
+    cartButton.setAttribute('data-count', totalQuantity);
 
     cartButton.setAttribute(
       'aria-label',
@@ -676,6 +677,7 @@ export default async function decorate(block) {
   const navWrapper = document.createElement('div');
   navWrapper.className = 'nav-wrapper';
   navWrapper.append(nav);
+  if (storefront) navWrapper.append(createCatalogSearch());
   block.append(navWrapper);
 
   navWrapper.addEventListener('mouseout', (e) => {

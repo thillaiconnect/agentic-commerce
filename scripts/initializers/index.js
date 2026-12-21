@@ -6,16 +6,23 @@ import { isAemAssetsEnabled } from '@dropins/tools/lib/aem/assets.js';
 import { getConfigValue, getRootPath } from '@dropins/tools/lib/aem/configs.js';
 import { getCustomerData } from '@dropins/storefront-auth/api.js';
 import { CORE_FETCH_GRAPHQL, CS_FETCH_GRAPHQL, fetchPlaceholders } from '../commerce.js';
+import { resolveCatalogCustomerGroup } from '../storefront-config.js';
 
 const DROPIN_WEBSITE_COOKIE = 'dropin_website_path';
 const DEFAULT_NLI_CUSTOMER_GROUP_ID = 'b6589fc6ab0dc82cf12099d1c2d40ab994e8410c';
 // Catalog Service headers mirrored onto Core GraphQL requests in ACO mode (case-insensitive).
 const CORE_OPTIMIZER_HEADERS = ['AC-View-ID', 'AC-Price-Book-ID', 'AC-Catalog-View-Access-Token'];
-const getWebsitePath = () => getRootPath() || '/';
+const getWebsitePath = () => {
+  const storefront = getConfigValue('storefront');
+  const root = getRootPath() || '/';
+  return storefront
+    ? `${storefront['website-code']}:${storefront['store-code']}:${storefront['store-view-code']}:${root}`
+    : root;
+};
 const clearCookie = (name) => { document.cookie = `${name}=; path=/; Max-Age=0`; };
 let catalogServiceCacheControlAdded = false;
 let coreOptimizerHeadersAdded = false;
-let currentCustomerGroupId;
+let currentCustomerGroupId = null;
 
 export const getUserTokenCookie = () => getCookie('auth_dropin_user_token');
 
@@ -40,22 +47,31 @@ const sha1Base64 = async (value) => {
     .join('');
 };
 
-const setCustomerGroupHeader = (customerGroupId) => {
-  if (customerGroupId === currentCustomerGroupId) {
+const setCustomerGroupHeader = (customerGroupId, authenticated = !!getUserTokenCookie()) => {
+  const groupId = resolveCatalogCustomerGroup(customerGroupId, getConfigValue('storefront'), authenticated);
+  if (groupId === currentCustomerGroupId) {
     return;
   }
 
-  CS_FETCH_GRAPHQL.setFetchGraphQlHeader('Magento-Customer-Group', customerGroupId);
+  if (groupId) {
+    CS_FETCH_GRAPHQL.setFetchGraphQlHeader('Magento-Customer-Group', groupId);
+  } else {
+    CS_FETCH_GRAPHQL.removeFetchGraphQlHeader('Magento-Customer-Group');
+  }
 
   const { endpoint } = CS_FETCH_GRAPHQL.getConfig();
   if (endpoint) {
     const url = new URL(endpoint);
-    url.searchParams.set('customer-group', customerGroupId);
+    if (groupId) {
+      url.searchParams.set('customer-group', groupId);
+    } else {
+      url.searchParams.delete('customer-group');
+    }
     CS_FETCH_GRAPHQL.setEndpoint(url.toString());
   }
 
-  currentCustomerGroupId = customerGroupId;
-  events.emit('commerce/customer-context', { customerGroupId });
+  currentCustomerGroupId = groupId;
+  events.emit('commerce/customer-context', { customerGroupId: groupId });
 };
 
 const fetchCustomerGroupId = async () => {
@@ -85,8 +101,12 @@ const handleCustomerGroupUid = (customerGroupId) => {
 const updateAuthContext = async (state) => {
   setAuthHeaders(state);
 
-  if (!getConfigValue('adobe-commerce-optimizer') && state) {
-    await fetchCustomerGroupId();
+  if (!getConfigValue('adobe-commerce-optimizer')) {
+    if (state) {
+      await fetchCustomerGroupId();
+    } else {
+      setCustomerGroupHeader(DEFAULT_NLI_CUSTOMER_GROUP_ID, false);
+    }
   }
 };
 
@@ -95,10 +115,15 @@ const setupCatalogServiceCacheControl = () => {
     return;
   }
 
-  CS_FETCH_GRAPHQL.addBeforeHook((request) => ({
-    ...request,
-    cache: 'no-store',
-  }));
+  CS_FETCH_GRAPHQL.addBeforeHook((request) => {
+    const storefront = getConfigValue('storefront');
+    const authenticated = !!getUserTokenCookie();
+    const headers = Object.fromEntries(Object.entries(request.headers).filter(([name, value]) => (
+      name.toLowerCase() !== 'magento-customer-group'
+      || resolveCatalogCustomerGroup(value, storefront, authenticated) !== undefined
+    )));
+    return { ...request, headers, cache: 'no-store' };
+  });
   catalogServiceCacheControlAdded = true;
 };
 
@@ -177,10 +202,14 @@ export default async function initializeDropins() {
     const currentWebsitePath = getWebsitePath();
     if (storedWebsitePath && storedWebsitePath !== currentWebsitePath) {
       clearCookie('DROPIN__CART__CART-ID');
+      ['auth_dropin_user_token', 'auth_dropin_firstname', 'auth_dropin_lastname',
+        'auth_dropin_website_code', 'auth_dropin_admin_session'].forEach(clearCookie);
       sessionStorage.removeItem('DROPINS_CART_ID');
       sessionStorage.removeItem('DROPIN__CART__CART__DATA');
       sessionStorage.removeItem('DROPIN__CART__SHIPPING__DATA');
       localStorage.removeItem('DROPIN__CART__CART__AUTHENTICATED');
+      sessionStorage.removeItem('DROPIN__COMPANYSWITCHER__COMPANY__CONTEXT');
+      sessionStorage.removeItem('DROPIN__COMPANYSWITCHER__GROUP__CONTEXT');
     }
     document.cookie = `${DROPIN_WEBSITE_COOKIE}=${currentWebsitePath}; path=/`;
 
@@ -203,6 +232,9 @@ export default async function initializeDropins() {
 
     // Initialize Global Drop-ins
     await import('./auth.js');
+    if (getConfigValue('storefront')?.['company-accounts']) {
+      await import('./company-switcher.js');
+    }
 
     // Auth must be initialized before getCustomerData uses its endpoint and config.
     // Await the initial pricing context here: event listeners are not awaited by

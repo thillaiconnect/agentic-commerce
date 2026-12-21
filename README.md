@@ -1,4 +1,14 @@
-# Edge Delivery Services + Adobe Commerce Boilerplate
+# Industrial Parts
+
+Industrial Parts uses Adobe Commerce as a Cloud Service with the default
+website `base`, store `main_website_store`, and store view `default`.
+It is a standalone storefront: there is no hostname-based store selection
+and no custom domain setup.
+
+- Repository: https://github.com/thillaiconnect/agentic-commerce
+- Preview: https://main--agentic-commerce--thillaiconnect.aem.page/
+- Published: https://main--agentic-commerce--thillaiconnect.aem.live/
+- Content: https://da.live/#/thillaiconnect/agentic-commerce
 
 This project boilerplate is for Edge Delivery Services projects that integrate with Adobe Commerce.
 
@@ -32,6 +42,45 @@ npm run install:dropins
 ```
 
 This copies the built assets from `node_modules/@dropins` and the relevant `@adobe/*` packages into `scripts/__dropins__`, and applies the GraphQL fragment/operation overrides in `build.mjs`. Edge Delivery Services serves the copied files directly, so this step must complete before `npm start` will reflect the correct drop-in behavior.
+
+## Local ACCS preview
+
+Run these commands from this repository:
+
+```bash
+npm install
+npm run install:dropins
+npm start -- --no-open --no-stop-other --port 3000
+```
+
+Open `http://localhost:3000`. Content comes from this site's DA preview.
+Install AEM Code Sync and configure the DA content source before starting.
+Preview and publish authored pages separately from code changes.
+
+The committed `config.json` contains browser-safe ACCS configuration,
+including the public `search_gql` API identifier. Never add private credentials.
+After configuration changes, delete only the `config` entry from the
+active origin's browser session storage and reload. If public configuration
+is managed in tools.aem.live, keep it consistent with `config.json`.
+
+The storefront sets `use-default-guest-pricing: true`.
+For anonymous shoppers only, this omits the
+`Magento-Customer-Group` header and its cache query parameter, using ACCS's
+default anonymous pricing context. Authenticated customer/company groups and
+all website/store/store-view headers remain unchanged.
+This tenant returns null prices for the explicit anonymous group, despite
+returning prices in the default anonymous context.
+
+Search currently returns `facets: []`, so attribute/price filter options are
+unavailable until facets are configured and returned by ACCS Live Search.
+The storefront does not invent filter options or prices.
+
+The header displays the actual cart quantity, including `0` for an empty cart.
+Listing/search add-to-cart failures are displayed inline with the ACCS error;
+rejected additions do not increase the count. During transaction verification,
+ACCS rejected guest additions of `RPC-2828` and `ACM-3030` with
+`PERMISSION_DENIED`. Populated-cart checkout and test order placement remain
+blocked until ACCS permits an addition.
 
 ## Staying Up to Date
 
