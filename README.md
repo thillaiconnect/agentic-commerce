@@ -119,8 +119,21 @@ Try this in Copilot:
 The tenant currently reports `no_merchandising_facets` for category search.
 Use phrase-based `product_search` and `categories_data` with category ID `3`
 for the Industrial Parts category tree. Do not invent facet filters when the
-service returns none. Shopper sign-in and an embedded website assistant are
-not part of this catalog-only connection.
+service returns none. Shopper sign-in is not part of this catalog-only connection.
+
+### Guided discovery on the EDS website
+
+The `product-discovery-assistant` block provides a browser-based journey at
+`/discover`: phrase search, category browsing, live product specifications,
+pagination, and side-by-side comparison of two or three products. It calls
+native Shopper MCP tools directly; it is not a conversational LLM assistant
+and does not use Copilot's `.mcp.json` at runtime.
+
+The block derives its endpoint and store headers from the active storefront
+configuration. It sends no shopper token, API secret, or customer-group
+override, and cannot invoke cart or order tools. Requests occur on interaction
+only. This requires MCP CORS access for the storefront and DA layout origins.
+See [authoring and test content](blocks/product-discovery-assistant/README.md).
 
 References:
 - [Adobe Shopper MCP connection guide](https://experienceleague.adobe.com/en/docs/commerce/shopper-mcp/set-up/connect)
