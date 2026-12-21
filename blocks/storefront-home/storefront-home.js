@@ -18,7 +18,10 @@ export default function decorate(block) {
   const account = document.createElement('a');
   account.href = rootLink('/customer/account');
   account.textContent = storefront['company-accounts'] ? 'Your purchasing account' : 'Your account';
-  intro.append(heading, description, browse, account);
+  const discovery = document.createElement('a');
+  discovery.href = rootLink('/discover');
+  discovery.textContent = 'Guided product discovery';
+  intro.append(heading, description, browse, discovery, account);
   const directory = document.createElement('div');
   directory.className = 'storefront-home-directory';
   const directoryHeading = document.createElement('h2');

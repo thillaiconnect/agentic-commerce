@@ -198,6 +198,10 @@ export function decorateMain(main) {
   buildAutoBlocks(main);
   decorateSections(main);
   decorateBlocks(main);
+  main.querySelectorAll('.library-metadata').forEach((metadata) => {
+    metadata.hidden = true;
+    metadata.dataset.blockStatus = 'loaded';
+  });
   decorateButtons(main);
 }
 
