@@ -57,6 +57,10 @@ Open `http://localhost:3000`. Content comes from this site's DA preview.
 Install AEM Code Sync and configure the DA content source before starting.
 Preview and publish authored pages separately from code changes.
 
+The site's Configuration Service folder mapping must contain
+`"/products/": "/products/default"` so catalog links resolve to the shared
+product-details template. The template must be previewed and published.
+
 The committed `config.json` contains browser-safe ACCS configuration,
 including the public `search_gql` API identifier. Never add private credentials.
 After configuration changes, delete only the `config` entry from the
