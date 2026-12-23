@@ -141,7 +141,7 @@ function buildAutoBlocks(main) {
     // auto-block PDP
     const metaSku = getProductSku();
     const pdpBlock = document.querySelector('.product-details');
-    if (metaSku && !pdpBlock) {
+    if (metaSku && !pdpBlock && !main.querySelector('.product-discovery-assistant')) {
       buildPDPBlock(main);
     }
   } catch (error) {
@@ -198,6 +198,10 @@ export function decorateMain(main) {
   buildAutoBlocks(main);
   decorateSections(main);
   decorateBlocks(main);
+  main.querySelectorAll('.library-metadata').forEach((metadata) => {
+    metadata.hidden = true;
+    metadata.dataset.blockStatus = 'loaded';
+  });
   decorateButtons(main);
 }
 

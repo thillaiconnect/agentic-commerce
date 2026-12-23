@@ -2,8 +2,25 @@
 
 Industrial Parts uses Adobe Commerce as a Cloud Service with the default
 website `base`, store `main_website_store`, and store view `default`.
-It is a standalone storefront: there is no hostname-based store selection
-and no custom domain setup.
+The same EDS site also serves Online Courses at `/courses` using website
+`edu`, store `edu_store`, and store view `edu_en`. There is no hostname-based
+store selection or custom domain setup.
+
+The header switches storefronts by full-page navigation. Native path-based
+configuration selects the website/store/view before API initialization.
+Switching stores signs out the shopper and resets the active cart/company
+context; unrelated browser storage is preserved.
+
+Both storefronts use native Shopper MCP for catalog search, categories, details,
+and comparison. Discovery requests use the active store's native `X-*` headers
+and anonymous context, not shopper authentication or personalized pricing.
+Industrial Parts retains its existing Commerce account, cart, checkout and
+transactional PDP integrations through GraphQL.
+
+Online Courses is discovery-only: no tuition prices, stock/enrolment availability,
+images, cart or account controls. Its category name does not imply every course
+is delivered online. The UI shows only courses currently returned by ACCS;
+it does not fabricate the remainder of an import or category tree.
 
 - Repository: https://github.com/thillaiconnect/agentic-commerce
 - Preview: https://main--agentic-commerce--thillaiconnect.aem.page/
@@ -60,12 +77,19 @@ Preview and publish authored pages separately from code changes.
 The site's Configuration Service folder mapping must contain
 `"/products/": "/products/default"` so catalog links resolve to the shared
 product-details template. The template must be previewed and published.
+Also add `"/courses/products/": "/courses/products/default"` and preview
+the course detail template. Author both `/courses.html` and
+`/courses/index.html` from the course landing fixture so both `/courses` and
+`/courses/` resolve. Other course fixtures are under `content/courses/`.
+Fixtures are excluded from direct EDS delivery by `.hlxignore`.
 
 The committed `config.json` contains browser-safe ACCS configuration,
 including the public `search_gql` API identifier. Never add private credentials.
-After configuration changes, delete only the `config` entry from the
+After configuration changes, delete only the `storefront-config-v2` entry from the
 active origin's browser session storage and reload. If public configuration
 is managed in tools.aem.live, keep it consistent with `config.json`.
+The new cache key prevents legacy single-store configuration from hiding the
+education store during rollout.
 
 The storefront sets `use-default-guest-pricing: true`.
 For anonymous shoppers only, this omits the
@@ -86,7 +110,25 @@ ACCS rejected guest additions of `RPC-2828` and `ACM-3030` with
 `PERMISSION_DENIED`. Populated-cart checkout and test order placement remain
 blocked until ACCS permits an addition.
 
-## AI product discovery with Shopper MCP
+## Guided storefront discovery with Shopper MCP
+
+The shared `product-discovery-assistant` block powers both storefront catalogs,
+including header search and category links. It initializes and calls the hosted
+MCP service directly; it is guided discovery, not an LLM chatbot or Brand Concierge.
+No new orchestration service or model credentials are introduced.
+
+The block preserves optional authored headings/copy and supports empty cells.
+Library examples are `/docs/library/blocks/product-discovery-assistant` and
+`/courses/docs/library/blocks/product-discovery-assistant`; edge cases live
+under `/drafts/` and `/courses/drafts/`.
+
+Run the focused protocol, routing and context checks with:
+
+```bash
+node --test test/storefront-config.test.mjs test/shopper-mcp.test.mjs
+```
+
+## Copilot Shopper MCP connection
 
 The workspace-root `.mcp.json` connects Copilot to Adobe's hosted Shopper MCP
 server for this ACCS instance and default store. It uses Copilot's native
@@ -118,9 +160,10 @@ Try this in Copilot:
 
 The tenant currently reports `no_merchandising_facets` for category search.
 Use phrase-based `product_search` and `categories_data` with category ID `3`
-for the Industrial Parts category tree. Do not invent facet filters when the
-service returns none. Shopper sign-in and an embedded website assistant are
-not part of this catalog-only connection.
+for the Industrial Parts category tree. The website discovers categories from
+the active MCP context rather than reusing the Parts category root for education.
+Do not invent facet filters when the service returns none.
+Shopper sign-in is not part of this catalog-only Copilot connection.
 
 References:
 - [Adobe Shopper MCP connection guide](https://experienceleague.adobe.com/en/docs/commerce/shopper-mcp/set-up/connect)

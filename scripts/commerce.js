@@ -14,6 +14,7 @@ import {
   readBlockConfig,
 } from './aem.js';
 import initializeDropins from './initializers/index.js';
+import { localizeStoreLink, matchesStoreRoot } from './storefront-config.js';
 
 let consentGranted = false;
 
@@ -298,11 +299,11 @@ export function decorateLinks(main) {
       }
 
       // if the links belongs to another store, do nothing
-      if (roots.some((r) => r !== root && pathname.startsWith(r))) return;
+      if (roots.some((r) => r !== root && matchesStoreRoot(pathname, r))) return;
 
       // If the link is already localized, do nothing
-      if (origin !== window.location.origin || pathname.startsWith(root)) return;
-      a.href = new URL(`${origin}${root}${pathname.replace(/^\//, '')}${search}${hash}`);
+      if (origin !== window.location.origin) return;
+      a.href = new URL(`${origin}${localizeStoreLink(pathname, root)}${search}${hash}`);
     } catch {
       console.warn('Could not make localized link');
     }
@@ -327,7 +328,9 @@ export async function loadCommerceLazy() {
  */
 export async function initializeCommerce() {
   // Initialize Config
-  initializeConfig(await getConfigFromSession());
+  initializeConfig(await getConfigFromSession(), {
+    match: (root) => matchesStoreRoot(window.location.pathname, root),
+  });
 
   // Set Fetch GraphQL (Core)
   CORE_FETCH_GRAPHQL.setEndpoint(getConfigValue('commerce-core-endpoint') || await getConfigValue('commerce-endpoint'));
@@ -346,11 +349,7 @@ export async function initializeCommerce() {
  * @returns {string} - The localized link
  */
 export function rootLink(link) {
-  const root = getRootPath().replace(/\/$/, '');
-
-  // If the link is already localized, do nothing
-  if (link.startsWith(root)) return link;
-  return `${root}${link}`;
+  return localizeStoreLink(link, getRootPath());
 }
 
 /**
@@ -571,7 +570,7 @@ export async function getConfigFromSession() {
   const configURL = `${window.location.origin}/config.json`;
 
   try {
-    const configJSON = window.sessionStorage.getItem('config');
+    const configJSON = window.sessionStorage.getItem('storefront-config-v2');
     if (!configJSON) {
       throw new Error('No config in session storage');
     }
@@ -589,7 +588,7 @@ export async function getConfigFromSession() {
     if (!config.ok) throw new Error('Failed to fetch config');
     const configJSON = await config.json();
     configJSON[':expiry'] = Math.round(Date.now() / 1000) + 7200;
-    window.sessionStorage.setItem('config', JSON.stringify(configJSON));
+    window.sessionStorage.setItem('storefront-config-v2', JSON.stringify(configJSON));
     return configJSON;
   }
 }
