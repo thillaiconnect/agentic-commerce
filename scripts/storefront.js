@@ -1,4 +1,4 @@
-import { getConfigValue } from '@dropins/tools/lib/aem/configs.js';
+import { getConfigValue, getRootPath } from '@dropins/tools/lib/aem/configs.js';
 import { buildBlock, loadCSS } from './aem.js';
 import { rootLink } from './commerce.js';
 import {
@@ -23,6 +23,22 @@ function createNavSection() {
   return { section, wrapper };
 }
 
+export function createStorefrontSwitcher() {
+  const nav = document.createElement('nav');
+  nav.className = 'storefront-switcher';
+  nav.setAttribute('aria-label', 'Switch storefront');
+  const active = getRootPath().replace(/\/$/, '') || '/';
+  (getConfigValue('storefront-switcher') || []).forEach(({ name, path }) => {
+    const link = createLink(name, path);
+    if ((path.replace(/\/$/, '') || '/') === active) link.setAttribute('aria-current', 'page');
+    nav.append(link);
+  });
+  const notice = document.createElement('span');
+  notice.textContent = 'Switching stores signs you out and resets the active cart.';
+  nav.append(notice);
+  return nav;
+}
+
 export async function createStorefrontNavigation() {
   const storefront = getConfigValue('storefront');
   const fragment = document.createDocumentFragment();
@@ -38,7 +54,7 @@ export async function createStorefrontNavigation() {
   catalog.append('Catalog');
   const categoriesList = document.createElement('ul');
   const allProducts = document.createElement('li');
-  allProducts.append(createLink('All products', rootLink('/search')));
+  allProducts.append(createLink(storefront['read-only'] ? 'All courses' : 'All products', rootLink('/search')));
   categoriesList.append(allProducts);
   try {
     const categories = await getCatalogCategories();
@@ -55,7 +71,8 @@ export async function createStorefrontNavigation() {
   account.append(createLink('My account', rootLink('/customer/account')));
   const orders = document.createElement('li');
   orders.append(createLink('Orders', rootLink('/customer/orders')));
-  list.append(catalog, account, orders);
+  list.append(catalog);
+  if (!storefront['read-only']) list.append(account, orders);
   navigation.wrapper.append(list);
   const tools = createNavSection();
   fragment.append(brand.section, navigation.section, tools.section);
@@ -63,18 +80,19 @@ export async function createStorefrontNavigation() {
 }
 
 export function createCatalogSearch() {
+  const education = getConfigValue('storefront')?.journey === 'education';
   const form = document.createElement('form');
   form.className = 'storefront-search';
   form.action = rootLink('/search');
   form.setAttribute('role', 'search');
   const label = document.createElement('label');
   label.htmlFor = 'catalog-query';
-  label.textContent = 'Find a part';
+  label.textContent = education ? 'Find a course' : 'Find a part';
   const input = document.createElement('input');
   input.id = 'catalog-query';
   input.name = 'q';
   input.type = 'search';
-  input.placeholder = 'Search by product name or SKU';
+  input.placeholder = education ? 'Search by course name or code' : 'Search by product name or SKU';
   input.value = new URLSearchParams(window.location.search).get('q') || '';
   const button = document.createElement('button');
   button.type = 'submit';
@@ -94,7 +112,9 @@ export function createStorefrontFooter() {
   title.textContent = storefront.title;
   brand.append(heading, title);
   footer.append(brand);
-  const groups = [
+  const groups = storefront['read-only'] ? [
+    ['Courses', [['All courses', '/search']]],
+  ] : [
     ['Catalog', [['All products', '/search'], ['Wishlist', '/wishlist']]],
     ['Your account', [['Sign in', '/customer/login'], ['Create an account', '/customer/create'],
       ['Orders', '/customer/orders'], ['Addresses', '/customer/address']]],
@@ -128,6 +148,10 @@ export async function prepareStorefront(main) {
   document.body.classList.add('storefront');
   document.body.dataset.storefront = storefront.id;
   await loadCSS('/styles/storefront.css');
+  if (storefront['read-only']) {
+    document.title = `${main.querySelector('h1')?.textContent || storefront.title} | ${storefront.name}`;
+    return;
+  }
   const params = new URLSearchParams(window.location.search);
   const companyView = params.get('view');
   if ((window.location.pathname === rootLink('/customer/create') && params.get('company') === 'true')
@@ -166,7 +190,9 @@ export async function prepareStorefront(main) {
     const products = document.createElement('div');
     const heading = document.createElement('h2');
     heading.textContent = 'Explore the catalog';
-    products.append(heading, buildBlock('product-list-page', [['pageSize', '12']]));
+    products.append(heading, getConfigValue('catalog-provider') === 'mcp'
+      ? buildBlock('product-discovery-assistant', '')
+      : buildBlock('product-list-page', [['pageSize', '12']]));
     main.replaceChildren(intro, products);
     document.title = `${storefront.title} | ${storefront.name}`;
   } else if (window.location.pathname === rootLink('/search')) {
@@ -175,6 +201,11 @@ export async function prepareStorefront(main) {
     const query = new URLSearchParams(window.location.search).get('q');
     heading.textContent = query ? `Search: ${query}` : 'All products';
     main.firstElementChild.prepend(heading);
+    if (getConfigValue('catalog-provider') === 'mcp') {
+      main.querySelectorAll('.product-list-page').forEach((block) => {
+        block.replaceWith(buildBlock('product-discovery-assistant', ''));
+      });
+    }
     document.title = `${heading.textContent} | ${storefront.name}`;
   } else if (window.location.pathname.startsWith(rootLink('/products/'))) {
     main.querySelectorAll('.enrichment, .cards').forEach((block) => block.remove());

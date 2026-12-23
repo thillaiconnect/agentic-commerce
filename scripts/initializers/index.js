@@ -3,10 +3,10 @@ import { getCookie } from '@dropins/tools/lib.js';
 import { events } from '@dropins/tools/event-bus.js';
 import { initializers } from '@dropins/tools/initializer.js';
 import { isAemAssetsEnabled } from '@dropins/tools/lib/aem/assets.js';
-import { getConfigValue, getRootPath } from '@dropins/tools/lib/aem/configs.js';
+import { getConfigValue, getRootPath, getHeaders } from '@dropins/tools/lib/aem/configs.js';
 import { getCustomerData } from '@dropins/storefront-auth/api.js';
 import { CORE_FETCH_GRAPHQL, CS_FETCH_GRAPHQL, fetchPlaceholders } from '../commerce.js';
-import { resolveCatalogCustomerGroup } from '../storefront-config.js';
+import { resolveCatalogCustomerGroup, getStoreContextKey } from '../storefront-config.js';
 
 const DROPIN_WEBSITE_COOKIE = 'dropin_website_path';
 const DEFAULT_NLI_CUSTOMER_GROUP_ID = 'b6589fc6ab0dc82cf12099d1c2d40ab994e8410c';
@@ -15,9 +15,7 @@ const CORE_OPTIMIZER_HEADERS = ['AC-View-ID', 'AC-Price-Book-ID', 'AC-Catalog-Vi
 const getWebsitePath = () => {
   const storefront = getConfigValue('storefront');
   const root = getRootPath() || '/';
-  return storefront
-    ? `${storefront['website-code']}:${storefront['store-code']}:${storefront['store-view-code']}:${root}`
-    : root;
+  return storefront ? getStoreContextKey(getHeaders('cs'), root) : root;
 };
 const clearCookie = (name) => { document.cookie = `${name}=; path=/; Max-Age=0`; };
 let catalogServiceCacheControlAdded = false;
@@ -212,6 +210,8 @@ export default async function initializeDropins() {
       sessionStorage.removeItem('DROPIN__COMPANYSWITCHER__GROUP__CONTEXT');
     }
     document.cookie = `${DROPIN_WEBSITE_COOKIE}=${currentWebsitePath}; path=/`;
+
+    if (getConfigValue('storefront')?.['read-only']) return;
 
     // Cache cart data in session storage
     events.on('cart/data', persistCartDataInSession, { eager: true });

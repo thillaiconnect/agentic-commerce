@@ -8,7 +8,10 @@
     {
         "prerender": [{
             "where": {
-                "href_matches": "/*"
+                "and": [
+                    { "href_matches": "/*" },
+                    { "not": { "selector_matches": ".storefront-switcher a" } }
+                ]
             },
             "eagerness": "moderate"
         }]

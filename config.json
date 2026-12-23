@@ -22,6 +22,11 @@
         "use-default-guest-pricing": true,
         "company-accounts": true
       },
+      "storefront-switcher": [
+        { "name": "Industrial Parts", "path": "/" },
+        { "name": "Online Courses", "path": "/courses/" }
+      ],
+      "catalog-provider": "mcp",
       "commerce-b2b-enabled": true,
       "commerce-companies-enabled": true,
       "commerce-assets-enabled": true,
@@ -44,6 +49,39 @@
         "picker": {
           "rootCategory": "3"
         }
+      }
+    },
+    "/courses/": {
+      "headers": {
+        "all": { "Store": "edu_en" },
+        "cs": {
+          "Magento-Website-Code": "edu",
+          "Magento-Store-Code": "edu_store",
+          "Magento-Store-View-Code": "edu_en"
+        }
+      },
+      "storefront": {
+        "id": "courses",
+        "name": "Online Courses",
+        "title": "Online Courses",
+        "journey": "education",
+        "company-accounts": false,
+        "read-only": true
+      },
+      "commerce-b2b-enabled": false,
+      "commerce-companies-enabled": false,
+      "commerce-assets-enabled": false,
+      "plugins": { "picker": { "rootCategory": "22" } },
+      "analytics": {
+        "store-code": "edu_store",
+        "store-id": "edu_store",
+        "store-name": "Online Courses",
+        "store-view-code": "edu_en",
+        "store-view-id": "edu_en",
+        "store-view-name": "Online Courses English",
+        "website-code": "edu",
+        "website-id": "edu",
+        "website-name": "Education"
       }
     }
   }

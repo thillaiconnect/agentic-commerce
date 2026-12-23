@@ -1,19 +1,28 @@
+import { getConfigValue, getHeaders } from '@dropins/tools/lib/aem/configs.js';
 import { CS_FETCH_GRAPHQL, CORE_FETCH_GRAPHQL, rootLink } from './commerce.js';
+import { createShopperMcp } from './shopper-mcp.js';
 
 let categoriesRequest;
 let featuresRequest;
 
 export function getCatalogCategories() {
   if (!categoriesRequest) {
-    categoriesRequest = CS_FETCH_GRAPHQL.fetchGraphQl(`
+    const request = getConfigValue('catalog-provider') === 'mcp'
+      ? createShopperMcp({
+        'commerce-endpoint': getConfigValue('commerce-endpoint'),
+        headers: { cs: getHeaders('cs') },
+      }).call('categories_data', {}).then((data) => ({ data }))
+      : CS_FETCH_GRAPHQL.fetchGraphQl(`
       query StorefrontCategories {
         categories { name urlPath level roles position }
       }
-    `).then(({ data, errors }) => {
+      `);
+    categoriesRequest = request.then(({ data, errors }) => {
       if (errors?.length) throw new Error(errors.map(({ message }) => message).join('; '));
       if (!Array.isArray(data?.categories)) throw new Error('ACCS did not return category data.');
       return data.categories
-        .filter((category) => category?.urlPath && category.name
+        .filter((category) => (category?.urlPath || (category?.id && category.level > 1))
+          && category.name
           && category.roles?.includes('active') && category.roles.includes('show_in_menu'))
         .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
     }).catch((error) => {
@@ -47,7 +56,8 @@ export function getStoreFeatures() {
 }
 
 export function getCategoryLink(category) {
-  return `${rootLink('/search')}?category=${encodeURIComponent(category.urlPath)}`;
+  const value = getConfigValue('catalog-provider') === 'mcp' ? category.id : category.urlPath;
+  return `${rootLink('/search')}?category=${encodeURIComponent(value)}`;
 }
 
 export function showCatalogError(container, error) {

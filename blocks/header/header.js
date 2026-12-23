@@ -15,7 +15,9 @@ import {
 } from '../../scripts/commerce.js';
 
 import renderSellerAssistedBuyingBanner from './renderSellerAssistedBuyingBanner.js';
-import { createStorefrontNavigation, createCatalogSearch } from '../../scripts/storefront.js';
+import {
+  createStorefrontNavigation, createCatalogSearch, createStorefrontSwitcher,
+} from '../../scripts/storefront.js';
 
 // media query match that indicates mobile/tablet width
 const isDesktop = window.matchMedia('(min-width: 900px)');
@@ -173,6 +175,17 @@ function setupSubmenu(navSection) {
  * @param {Element} block The header block element
  */
 export default async function decorate(block) {
+  if (getConfigValue('storefront')?.['read-only']) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'nav-wrapper';
+    const brand = document.createElement('a');
+    brand.className = 'storefront-course-brand';
+    brand.href = rootLink('/');
+    brand.textContent = getConfigValue('storefront').name;
+    wrapper.append(createStorefrontSwitcher(), brand, createCatalogSearch());
+    block.replaceChildren(wrapper);
+    return;
+  }
   // Render a banner at the top of the page if seller assisted buying session identified
   const sellerAssistedBuyingBanner = await renderSellerAssistedBuyingBanner();
   if (sellerAssistedBuyingBanner && !document.querySelector('.seller-assisted-buying-banner')) {
@@ -676,6 +689,7 @@ export default async function decorate(block) {
 
   const navWrapper = document.createElement('div');
   navWrapper.className = 'nav-wrapper';
+  if (storefront) navWrapper.append(createStorefrontSwitcher());
   navWrapper.append(nav);
   if (storefront) navWrapper.append(createCatalogSearch());
   block.append(navWrapper);
